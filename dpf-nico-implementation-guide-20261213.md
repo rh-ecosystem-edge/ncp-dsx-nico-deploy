@@ -168,6 +168,52 @@ LaunchPad specifically needed.
 management API/PXE endpoints — confirmed applied and present in the pod
 spec. Not sufficient end-to-end alone; see the network gap below.
 
+## Step 9 — DPUDevice duplicate-serial race on reprovision (root-caused, no fix yet)
+
+Hit live while recovering a host stuck in NICo's `Failed` state (cause
+`DpfProvisioning`, no automated recovery — see the inventory note below).
+`nico-admin-cli dpu reprovision restart` itself is broken (separate CLI bug:
+it always sets `dpu_id` even when the server requires `host_id`-only for
+`restart`; `dpu reprovision set` works around it). After `machine
+force-delete` + rediscovery, the host reliably fails again with:
+
+```
+DPUDevice/DPUNode creation failed ... admission webhook "vdpudevice.kb.io"
+denied the request: DPUDevice ... is invalid: spec.serialNumber: Duplicate
+value: "MT2501602KVR"
+```
+
+**Root cause, confirmed in code:** `register_dpu_device_internal()` in
+`crates/dpf/src/sdk.rs` (~line 3585) only recovers from a Kubernetes-native
+`AlreadyExists`/`Conflict` (409) error when creating a `DPUDevice`. It does
+**not** check for an existing `DPUDevice` with the same `spec.serialNumber`
+under a *different* CR name — so when something else has already created a
+`DPUDevice` named `mt2501602kvr` (serial-based name) for this device, NICo's
+own attempt to create its correctly-named `device-<mac-id>` DPUDevice for the
+same serial gets a 422 admission-webhook rejection instead of a 409, falls
+through the `is_already_exists()/is_conflict()` guard, and hard-fails with no
+recovery. Reproduced twice in a row, identically, after two separate
+force-delete-and-rediscover cycles — this is a deterministic race, not stale
+leftover state.
+
+**Open question:** NICo-on-DPF is NVIDIA's own supported combination, so this
+race shouldn't exist generically — it may be specific to something in this
+OpenShift deployment (e.g. NFD/node-labeling timing, or an extra reconcile
+pass triggered by OpenShift's admission chain) rather than a bug in
+upstream NICo+DPF itself. Not yet confirmed either way — needs reproducing
+against a non-OpenShift DPF+NICo reference deployment, or finding what
+actually creates the `mt2501602kvr`-named CR (not present anywhere in
+`infra-controller`'s own code — likely DPF's native device auto-discovery,
+outside this repo).
+
+**No fix shipped yet.** Two candidate directions:
+1. Find and suppress whatever auto-creates the serial-named `DPUDevice` so
+   only NICo owns `DPUDevice` creation for its managed nodes.
+2. Harden `register_dpu_device_internal()` to also look up by
+   `spec.serialNumber` (not just by CR name) before creating, and
+   adopt/clean up a pre-existing same-serial CR first — smaller, root-cause
+   fix since every caller already routes through this one function.
+
 ## Outstanding, non-code item: RHCOS BFB builder pipeline
 
 `rhcos-bfb-builder` (64k-page-kernel support for DOCA 3.2 — not needed for

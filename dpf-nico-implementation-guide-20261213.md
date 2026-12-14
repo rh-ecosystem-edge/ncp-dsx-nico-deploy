@@ -56,10 +56,10 @@ host-OS branch. As shipped it has two bugs that break OVS on real hardware:
    `dpf-ovs.service` requires OVS to already be running for — a systemd
    dependency loop that kills its own provisioning service.
 
-**Status:** fixed, pushed to `szigmon/infra-controller` branch
-`fix/bf3-zt-ovs-dualport`. **PR not yet opened** against
-`rh-ecosystem-edge/infra-controller`. Open it here:
-https://github.com/rh-ecosystem-edge/infra-controller/compare/integration/rh-next-20261112...szigmon:infra-controller:fix/bf3-zt-ovs-dualport?expand=1
+**Status:** fixed, **PR open**: https://github.com/rh-ecosystem-edge/infra-controller/pull/4
+(base `next` — the first compare link pointed at `integration/rh-next-20261112`,
+which checking actual PR history showed nobody targets; re-cherry-picked
+onto `next` before opening).
 
 **Consequence:** `DPUFlavor` content feeds its own identity hash. Merging
 this reprovisions every existing BF3/BF3-GB200 zero-trust deployment, not
@@ -129,14 +129,23 @@ Confirmed via full history/PR search these don't exist anywhere else yet:
 Both need fixing in the upstream template directly — this repo's
 kustomize-patch mechanism cannot reach helm hook resources.
 
-## Step 7 — Registry endpoint fix (already pushed, PR not yet opened)
+## Step 7 — Registry endpoint fix (open PR, now mergeable)
 
-`openshift-dpf`, branch `fix/zero-trust-bfb-registry-endpoint` on
-`szigmon/openshift-dpf-official` — the actual change is small and clean:
-idempotently points DPF's registry config at the real in-cluster
-`bfb-registry` address instead of leaving it unconfigured. Its base branch
-has drifted ~35 commits since this was branched, though, so it needs a
-rebase before it's actually mergeable — not just an "open PR" away.
+**PR open**: https://github.com/rh-ecosystem-edge/openshift-dpf/pull/480
+(had been open since October, unmergeable since Nov 1; rebased onto
+current `main` and a real conflict resolved — upstream had deliberately
+dropped a privileged SCC grant this branch still called, so that call was
+dropped rather than restored).
+
+Idempotently points DPF's `provisioningController.registry` at the real
+reachable `bfb-registry` NodePort address instead of leaving it
+unconfigured. **Not confirmed this was actually LaunchPad's blocker** —
+DPF has its own fallback (in-cluster service name, or the pod's `NODE_IP`)
+which may or may not have been reachable from the DPU's isolated network
+here. Check before assuming it's required:
+`oc get dpfoperatorconfig -n dpf-operator-system dpfoperatorconfig -o jsonpath='{.spec.provisioningController.registry}'`.
+If that's already set, this PR is a general automation fix, not something
+LaunchPad specifically needed.
 
 ## Step 8 — DNS fix for the DPU agent (already-known OpenShift gap)
 

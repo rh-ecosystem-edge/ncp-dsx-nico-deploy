@@ -89,21 +89,7 @@ automatically — confirm it appeared there within a few seconds, and that
 the FRR routing daemon inside `doca-hbn` actually came up, not just pod
 status.
 
-## Step 4 — DPF-level fix: DPU can get stuck after a maintenance timeout (code fix)
-
-`canResumeNodeEffectRemoval()` in DPF itself (`internal/provisioning/
-controllers/dpu/state/error.go`) fetched a single `DPUNodeMaintenance`
-object by expected name and treated any "not found" as safe to resume. A
-stale maintenance object under an unexpected name, or one targeting a
-different `DPUNode`, was silently missed instead of correctly blocking
-resumption.
-
-**Status:** fixed, tested (`CGO_ENABLED=0 go test ./internal/provisioning/
-controllers/dpu/state/...` — 6/6 pass including 3 new tests), **PR open**:
-https://github.com/NVIDIA/doca-platform/pull/71 (base `public-release-v26.4`).
-No action needed beyond tracking it to merge.
-
-## Step 5 — HCP provisioner operator fixes
+## Step 4 — HCP provisioner operator fixes
 
 Three separate fixes in `dpf-hcp-provisioner-operator`, not all merged:
 
@@ -113,9 +99,13 @@ Three separate fixes in `dpf-hcp-provisioner-operator`, not all merged:
 - `fix/dpu-nvconfig-query-retry` — retries `mstconfig ... query` up to 12x
   over 6 minutes instead of failing on the first transient error right
   after boot (device/driver still settling). **Fixed, pushed** to
-  `szigmon/dpf-hcp-provisioner-operator`. **PR not yet opened.**
+  `szigmon/dpf-hcp-provisioner-operator`. **PR not yet opened** — and before
+  it is, note this is a blind retry/backoff around a race condition, not a
+  real readiness check on the device. It unblocks a redeploy, but isn't
+  clean enough to hand a reviewer as-is; worth replacing the sleep loop
+  with an actual device-ready check first.
 
-## Step 6 — Two already-open upstream fixes (NVIDIA's own repo, no action needed beyond tracking)
+## Step 5 — Two already-open upstream fixes (NVIDIA's own repo, no action needed beyond tracking)
 
 - **PR #8609** "Match DPU capability labels by presence" (`dsx-ai-factory/
   infra-controller`) — NICo's generated `dpuNodeSelector` required an exact
@@ -125,7 +115,7 @@ Three separate fixes in `dpf-hcp-provisioner-operator`, not all merged:
   reading the host's BMC IP from the wrong field (`DPU.spec.bmcIP`, which
   is the DPU's own BMC, not the host's).
 
-## Step 7 — Two OpenShift compatibility fixes still needing a PR (new, not yet proposed anywhere)
+## Step 6 — Two OpenShift compatibility fixes still needing a PR (new, not yet proposed anywhere)
 
 Confirmed via full history/PR search these don't exist anywhere else yet:
 
@@ -139,13 +129,16 @@ Confirmed via full history/PR search these don't exist anywhere else yet:
 Both need fixing in the upstream template directly — this repo's
 kustomize-patch mechanism cannot reach helm hook resources.
 
-## Step 8 — Registry endpoint fix (already pushed, PR not yet opened)
+## Step 7 — Registry endpoint fix (already pushed, PR not yet opened)
 
 `openshift-dpf`, branch `fix/zero-trust-bfb-registry-endpoint` on
-`szigmon/openshift-dpf-official` — fully committed and pushed, confirmed
-clean. No PR opened against upstream yet.
+`szigmon/openshift-dpf-official` — the actual change is small and clean:
+idempotently points DPF's registry config at the real in-cluster
+`bfb-registry` address instead of leaving it unconfigured. Its base branch
+has drifted ~35 commits since this was branched, though, so it needs a
+rebase before it's actually mergeable — not just an "open PR" away.
 
-## Step 9 — DNS fix for the DPU agent (already-known OpenShift gap)
+## Step 8 — DNS fix for the DPU agent (already-known OpenShift gap)
 
 `hostAliases` entry added via Helm values so the DPU agent can resolve the
 management API/PXE endpoints — confirmed applied and present in the pod

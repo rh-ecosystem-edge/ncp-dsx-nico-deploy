@@ -168,7 +168,7 @@ LaunchPad specifically needed.
 management API/PXE endpoints — confirmed applied and present in the pod
 spec. Not sufficient end-to-end alone; see the network gap below.
 
-## Step 9 — DPUDevice duplicate-serial race on reprovision (root-caused, no fix yet)
+## Step 9 — DPUDevice duplicate-serial race on reprovision (diagnostic fix open, root cause still unknown)
 
 Hit live while recovering a host stuck in NICo's `Failed` state (cause
 `DpfProvisioning`, no automated recovery — see the inventory note below).
@@ -206,13 +206,24 @@ actually creates the `mt2501602kvr`-named CR (not present anywhere in
 `infra-controller`'s own code — likely DPF's native device auto-discovery,
 outside this repo).
 
-**No fix shipped yet.** Two candidate directions:
-1. Find and suppress whatever auto-creates the serial-named `DPUDevice` so
-   only NICo owns `DPUDevice` creation for its managed nodes.
-2. Harden `register_dpu_device_internal()` to also look up by
-   `spec.serialNumber` (not just by CR name) before creating, and
-   adopt/clean up a pre-existing same-serial CR first — smaller, root-cause
-   fix since every caller already routes through this one function.
+**Status:** diagnostic fix **PR open**:
+https://github.com/rh-ecosystem-edge/infra-controller/pull/5 (base `next`).
+Detects the 422 `spec.serialNumber` rejection specifically, looks up the
+colliding `DPUDevice` by serial, and returns a clear error naming it instead
+of the opaque webhook message. **Does not auto-remediate** — ownership of the
+colliding CR isn't known from this code path, so deleting/adopting it
+automatically felt like the wrong default. Not locally compiled/tested (this
+machine's Rust toolchain has an unrelated linker/SDK issue affecting
+`rustls`/`aws-lc-sys`, reproduced in both a native toolchain and a fresh
+`rust:1.97.1` container); verified by manual review only — needs CI to
+confirm before merge.
+
+**Still open:** what actually creates the serial-named `DPUDevice`
+(`mt2501602kvr`) in the first place. Not present anywhere in
+`infra-controller`'s own code — likely DPF's native device auto-discovery,
+outside this repo. Until that's found, every force-delete/reprovision cycle
+on an affected host will still hit this error, just with a clear message
+instead of an opaque one.
 
 ## Outstanding, non-code item: RHCOS BFB builder pipeline
 

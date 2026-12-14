@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="900" viewBox="0 0 1280 900" font-family="Helvetica, Arial, sans-serif">
+  <rect width="1280" height="900" fill="#0b1220"/>
+
+  <text x="640" y="45" text-anchor="middle" fill="#ffffff" font-size="26" font-weight="bold">DPF: DPUDeployment → DPUCluster / DPUFlavor / BFB — relationships &amp; limits</text>
+
+  <!-- DPUDeployment box -->
+  <rect x="440" y="80" width="400" height="190" rx="12" fill="#1a2332" stroke="#76b900" stroke-width="2"/>
+  <text x="640" y="110" text-anchor="middle" fill="#76b900" font-size="18" font-weight="bold">DPUDeployment</text>
+  <text x="640" y="128" text-anchor="middle" fill="#9aa5b1" font-size="12">name ≤ 20 chars</text>
+  <text x="460" y="152" fill="#e6e6e6" font-size="13">spec.dpus.bfb      → 1 BFB (1:1, required)</text>
+  <text x="460" y="174" fill="#e6e6e6" font-size="13">spec.dpus.flavor   → 1 DPUFlavor (1:1, required)</text>
+  <text x="460" y="196" fill="#e6e6e6" font-size="13">spec.dpus.dpuSets  → 1..50 DPUSet entries</text>
+  <text x="460" y="218" fill="#e6e6e6" font-size="13">spec.services      → 1..50 services (name ≤ 28 chars)</text>
+  <text x="460" y="240" fill="#e6e6e6" font-size="13">serviceChains.switches → 1..50, each switch.ports → 1..50</text>
+  <text x="460" y="258" fill="#ffb84d" font-size="12" font-weight="bold">One flavor is shared by every DPUSet in the deployment</text>
+
+  <!-- arrow down to selector -->
+  <line x1="640" y1="270" x2="640" y2="330" stroke="#76b900" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="655" y="305" fill="#9aa5b1" font-size="12">per DPUSet:</text>
+  <text x="655" y="320" fill="#9aa5b1" font-size="12">dpuClusterSelector (label selector, NOT a name)</text>
+
+  <!-- pool of DPUClusters -->
+  <rect x="340" y="335" width="600" height="110" rx="12" fill="#1a2332" stroke="#3b82f6" stroke-width="2" stroke-dasharray="6,4"/>
+  <text x="640" y="362" text-anchor="middle" fill="#3b82f6" font-size="16" font-weight="bold">pool of DPUCluster objects matching the selector</text>
+  <text x="640" y="386" text-anchor="middle" fill="#e6e6e6" font-size="13">NO cap on how many clusters a selector can match</text>
+  <text x="640" y="408" text-anchor="middle" fill="#e6e6e6" font-size="13">(many DPUDeployments can also target the same DPUCluster)</text>
+  <text x="640" y="430" text-anchor="middle" fill="#9aa5b1" font-size="12">[ DPUCluster A ]   [ DPUCluster B ]   [ DPUCluster C ]   ...</text>
+
+  <!-- arrow down to allocator -->
+  <line x1="640" y1="445" x2="640" y2="505" stroke="#3b82f6" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="660" y="470" fill="#9aa5b1" font-size="12">allocator.Allocate() runs per-DPU:</text>
+  <text x="660" y="486" fill="#9aa5b1" font-size="12">bin-packs onto whichever matching cluster is Ready</text>
+  <text x="660" y="502" fill="#9aa5b1" font-size="12">AND under its own maxNodes cap (highest fill ratio wins)</text>
+
+  <!-- final DPU -> DPUCluster -->
+  <rect x="440" y="510" width="400" height="120" rx="12" fill="#1a2332" stroke="#f05252" stroke-width="2"/>
+  <text x="640" y="538" text-anchor="middle" fill="#f05252" font-size="16" font-weight="bold">ONE DPUCluster per DPU (1:1, final)</text>
+  <text x="640" y="564" text-anchor="middle" fill="#e6e6e6" font-size="13">DPUCluster.spec.maxNodes: 1..1000 (default 1000)</text>
+  <text x="640" y="586" text-anchor="middle" fill="#ffb84d" font-size="13" font-weight="bold">hard per-cluster cap — allocation fails closed once full</text>
+  <text x="640" y="610" text-anchor="middle" fill="#9aa5b1" font-size="12">each DPU joins exactly one hosted cluster, never many</text>
+
+  <!-- limits table -->
+  <text x="100" y="690" fill="#ffffff" font-size="18" font-weight="bold">Enforced limits (kubebuilder validation, API-server rejected if exceeded)</text>
+
+  <g font-size="13">
+    <rect x="100" y="705" width="1080" height="34" fill="#1a2332"/>
+    <text x="115" y="727" fill="#76b900" font-weight="bold">Relationship</text>
+    <text x="520" y="727" fill="#76b900" font-weight="bold">Cardinality</text>
+    <text x="700" y="727" fill="#76b900" font-weight="bold">Limit</text>
+
+    <rect x="100" y="739" width="1080" height="30" fill="#141c29"/>
+    <text x="115" y="759" fill="#e6e6e6">DPUDeployment → BFB</text>
+    <text x="520" y="759" fill="#e6e6e6">1:1</text>
+    <text x="700" y="759" fill="#e6e6e6">exactly one, required</text>
+
+    <rect x="100" y="769" width="1080" height="30" fill="#1a2332"/>
+    <text x="115" y="789" fill="#e6e6e6">DPUDeployment → DPUFlavor</text>
+    <text x="520" y="789" fill="#e6e6e6">1:1</text>
+    <text x="700" y="789" fill="#e6e6e6">exactly one — shared by all DPUSets in the deployment</text>
+
+    <rect x="100" y="799" width="1080" height="30" fill="#141c29"/>
+    <text x="115" y="819" fill="#e6e6e6">DPUDeployment → DPUSets</text>
+    <text x="520" y="819" fill="#e6e6e6">1:many</text>
+    <text x="700" y="819" fill="#e6e6e6">1 to 50</text>
+
+    <rect x="100" y="829" width="1080" height="30" fill="#1a2332"/>
+    <text x="115" y="849" fill="#e6e6e6">DPUDeployment → DPUClusters (via selector)</text>
+    <text x="520" y="849" fill="#e6e6e6">many:many</text>
+    <text x="700" y="849" fill="#e6e6e6">no cap — label match, not a reference</text>
+
+    <rect x="100" y="859" width="1080" height="30" fill="#141c29"/>
+    <text x="115" y="879" fill="#e6e6e6">DPU → DPUCluster  /  DPUCluster → DPUs (nodes)</text>
+    <text x="520" y="879" fill="#e6e6e6">many:1  /  1:many</text>
+    <text x="700" y="879" fill="#e6e6e6">one cluster per DPU; cluster capped at 1 to 1000 (maxNodes)</text>
+  </g>
+
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="5" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#76b900"/>
+    </marker>
+  </defs>
+</svg>

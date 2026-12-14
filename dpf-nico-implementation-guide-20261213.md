@@ -115,19 +115,34 @@ Three separate fixes in `dpf-hcp-provisioner-operator`, not all merged:
   reading the host's BMC IP from the wrong field (`DPU.spec.bmcIP`, which
   is the DPU's own BMC, not the host's).
 
-## Step 6 — Two OpenShift compatibility fixes still needing a PR (new, not yet proposed anywhere)
+## Step 6 — Submodule pin is stale; two "fixes" here are actually already upstream (no PR needed)
 
-Confirmed via full history/PR search these don't exist anywhere else yet:
+Earlier notes in this guide claimed two OpenShift compatibility bugs in
+`migration-job.yaml` (hardcoded `username` key breaking Crunchy PGO,
+hardcoded `runAsUser: 1000`/`fsGroup: 1000` breaking `restricted-v2` SCC)
+still needed a PR. **Checked again before opening one — both are already
+fixed on NVIDIA's actual upstream** (`NVIDIA/infra-controller` and
+`dsx-ai-factory/infra-controller` are the same repo, confirmed identical
+`main` tip), via a more general mechanism than what this repo's vendored
+copy has: a configurable `envFrom.databaseCredentials.usernameKey` (default
+`username`, override to `user` for Crunchy) and an optional
+`podSecurityContext` block (omit it entirely, SCC auto-assigns).
 
-- `helm/charts/nico-api/templates/migration-job.yaml`: Crunchy PGO's
-  `pguser` secrets use key `user`, not `username` — hardcoded wrong key
-  breaks the DB migration job on Crunchy-backed deployments.
-- `helm/rest/nico-rest/charts/nico-rest-db/templates/migration-job.yaml`:
-  pins `runAsUser: 1000`/`fsGroup: 1000`, which OpenShift's `restricted-v2`
-  SCC rejects.
+**The real gap:** `helm/vendor/infra-controller` (this repo's submodule) is
+pinned to `42afd7711`, which predates both fixes and isn't even an ancestor
+of current upstream `main` (1620+ commits behind). So this deployment is
+still exposed to the original bugs until that pin is bumped forward, plus
+a values override added:
 
-Both need fixing in the upstream template directly — this repo's
-kustomize-patch mechanism cannot reach helm hook resources.
+```yaml
+envFrom:
+  databaseCredentials:
+    usernameKey: user
+```
+
+for both `nico-api` and `nico-rest-db`'s database-credentials values (exact
+path depends on each chart's values schema — check at bump time). No code
+PR needed; this is a submodule-bump-plus-values-override task.
 
 ## Step 7 — Registry endpoint fix (open PR, now mergeable)
 
